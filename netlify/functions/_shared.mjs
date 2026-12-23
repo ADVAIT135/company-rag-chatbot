@@ -1,0 +1,4 @@
+export function auth(req,env){return req.headers.get('authorization')===`Bearer ${env}`&&!!env}
+export function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}})}
+export async function vector(path,body){let url=process.env.UPSTASH_VECTOR_REST_URL,token=process.env.UPSTASH_VECTOR_REST_TOKEN;if(!url||!token)throw Error('Upstash environment variables missing');let r=await fetch(url.replace(/\/$/,'')+'/'+path,{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});let j=await r.json();if(!r.ok||j.error)throw Error('Vector service: '+(j.error||r.status));return j.result}
+export function fail(e){console.error(e);return json({error:'Service error. Check configuration or function logs.'},500)}
