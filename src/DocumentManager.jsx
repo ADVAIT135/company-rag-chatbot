@@ -1,34 +1,68 @@
 import React, { useState } from 'react';
-import * as mammoth from 'mammoth';
 import { extractDocument } from './documentExtract.js';
-import * as pdfjs from 'pdfjs-dist';
-pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
-async function extract(file) {
-  const ext = file.name.split('.').pop().toLowerCase();
-  if (ext === 'txt') return [{page:1,text:await file.text()}];
-  if (ext === 'docx') { const x=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()}); return [{page:1,text:x.value}]; }
-  if (ext === 'pdf') { const pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise; const pages=[]; for(let i=1;i<=pdf.numPages;i++){const page=await pdf.getPage(i);const x=await page.getTextContent();pages.push({page:i,text:x.items.map(t=>t.str).join(' ')})}return pages; }
-  throw Error('Unsupported file format');
-}
+
 export default function DocumentManager({ adminToken }) {
-  const [documents,setDocuments]=useState([]),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[replacements,setReplacements]=useState({});
+  const [documents, setDocuments] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const [replacements, setReplacements] = useState({});
+
   async function request(payload) {
-    const r=await fetch('/api/documents',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${adminToken}`},body:JSON.stringify(payload)});
-    const j=await r.json().catch(()=>({error:'Invalid response'}));if(!r.ok)throw Error(j.error||'Request failed');return j;
+    const response = await fetch('/api/documents', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify(payload)
+    });
+    const result = await response.json().catch(() => ({ error: 'Invalid response' }));
+    if (!response.ok) throw Error(result.error || 'Request failed');
+    return result;
   }
-  async function refresh(){setBusy(true);try{const r=await request({action:'list'});setDocuments(r.documents);setStatus(`${r.documents.length} documents found`)}catch(e){setStatus(e.message)}finally{setBusy(false)}}
-  async function remove(name){if(!window.confirm(`Permanently remove all indexed chunks for ${name}?`))return;setBusy(true);try{const r=await request({action:'delete',name});setStatus(`Removed ${r.deleted} chunks from ${name}`);const x=await request({action:'list'});setDocuments(x.documents)}catch(e){setStatus(e.message)}finally{setBusy(false)}}
-  async function replace(name){const file=replacements[name];if(!file)return;setBusy(true);setStatus(`Replacing ${name}...`);try{const pages = await extractDocument(file,message => setStatus(message));const r=await request({action:'replace',name,pages});setStatus(`Replaced ${name} with ${r.chunks} chunks`);const x=await request({action:'list'});setDocuments(x.documents)}catch(e){setStatus(`Replacement failed: ${e.message}`)}finally{setBusy(false)}}
-  return <div className="document-manager" style={{marginTop:22,borderTop:'1px solid #64748b',paddingTop:14}}>
-    <h2>📁 Document Library</h2><p><small>Admin-only. Refresh after uploading new files.</small></p>
-    <button type="button" disabled={!adminToken||busy} onClick={refresh}>Refresh document list</button>
+  async function refresh() {
+    setBusy(true);
+    try {
+      const result = await request({ action: 'list' });
+      setDocuments(result.documents);
+      setStatus(`${result.documents.length} documents found`);
+    } catch (error) { setStatus(error.message); }
+    finally { setBusy(false); }
+  }
+  async function remove(name) {
+    if (!window.confirm(`Permanently remove all indexed chunks for ${name}?`)) return;
+    setBusy(true);
+    try {
+      const result = await request({ action: 'delete', name });
+      const updated = await request({ action: 'list' });
+      setDocuments(updated.documents);
+      setStatus(`Removed ${result.deleted} chunks from ${name}`);
+    } catch (error) { setStatus(error.message); }
+    finally { setBusy(false); }
+  }
+  async function replace(name) {
+    const file = replacements[name];
+    if (!file) return;
+    setBusy(true);
+    setStatus(`Replacing ${name}...`);
+    try {
+      const pages = await extractDocument(file, message => setStatus(`${name}: ${message}`));
+      if (!pages.some(page => page.text.trim())) throw Error('No readable text could be extracted');
+      const result = await request({ action: 'replace', name, pages });
+      const updated = await request({ action: 'list' });
+      setDocuments(updated.documents);
+      setStatus(`Replaced ${name} with ${result.chunks} chunks`);
+    } catch (error) { setStatus(`Replacement failed: ${error.message}`); }
+    finally { setBusy(false); }
+  }
+  return <div className="document-manager" style={{ marginTop: 22, borderTop: '1px solid #64748b', paddingTop: 14 }}>
+    <h2>📁 Document Library</h2>
+    <p><small>Admin-only. Refresh after uploading files.</small></p>
+    <button type="button" disabled={!adminToken || busy} onClick={refresh}>Refresh document list</button>
     <p role="status" aria-live="polite">{status}</p>
-    <ul style={{paddingLeft:18}}>{documents.map(d=><li key={d.name} style={{marginBottom:16,overflowWrap:'anywhere'}}>
-      <strong>{d.name}</strong> ({d.chunks} chunks)
-      <div style={{display:'flex',flexWrap:'wrap',gap:8,marginTop:6,alignItems:'center'}}>
-        <button type="button" disabled={busy} onClick={()=>remove(d.name)}>Delete</button>
-        <input aria-label={`Replacement file for ${d.name}`} type="file" accept=".pdf,.docx,.txt" style={{maxWidth:240}} onChange={e=>setReplacements(x=>({...x,[d.name]:e.target.files?.[0]||null}))}/>
-        <button type="button" disabled={busy||!replacements[d.name]} onClick={()=>replace(d.name)}>Replace</button>
+    <ul style={{ paddingLeft: 18 }}>{documents.map(doc => <li key={doc.name} style={{ marginBottom: 16, overflowWrap: 'anywhere' }}>
+      <strong>{doc.name}</strong> ({doc.chunks} chunks)
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6, alignItems: 'center' }}>
+        <button type="button" disabled={busy} onClick={() => remove(doc.name)}>Delete</button>
+        <input type="file" accept=".pdf,.docx,.txt" aria-label={`Replacement file for ${doc.name}`} style={{ maxWidth: 240 }} onChange={e => setReplacements(prev => ({ ...prev, [doc.name]: e.target.files?.[0] || null }))} />
+        <button type="button" disabled={busy || !replacements[doc.name]} onClick={() => replace(doc.name)}>Replace</button>
       </div>
     </li>)}</ul>
   </div>;
