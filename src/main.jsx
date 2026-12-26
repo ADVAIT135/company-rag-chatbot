@@ -7,6 +7,7 @@ import './style.css';
 
 import DocumentManager from './DocumentManager.jsx';
 import DocumentSelector from './DocumentSelector.jsx';
+import { extractDocument } from './documentExtract.js';
 
 // PDF.js worker configuration
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -120,7 +121,10 @@ function App() {
       );
 
       try {
-        const pages = await extract(file);
+        const pages = await extractDocument(
+            file,
+            message => setStatus(message)
+          );
 
         if (!pages.some(page => page.text.trim())) {
           throw new Error(
