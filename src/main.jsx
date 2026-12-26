@@ -1,68 +1,11 @@
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import * as mammoth from 'mammoth';
-import * as pdfjs from 'pdfjs-dist';
 
 import './style.css';
 
 import DocumentManager from './DocumentManager.jsx';
 import DocumentSelector from './DocumentSelector.jsx';
 import { extractDocument } from './documentExtract.js';
-
-// PDF.js worker configuration
-pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.min.mjs',
-  import.meta.url
-).toString();
-
-// Extract text from PDF, DOCX, and TXT files
-async function extract(file) {
-  const ext = file.name.split('.').pop().toLowerCase();
-
-  if (ext === 'txt') {
-    return [
-      {
-        page: 1,
-        text: await file.text()
-      }
-    ];
-  }
-
-  if (ext === 'docx') {
-    const result = await mammoth.extractRawText({
-      arrayBuffer: await file.arrayBuffer()
-    });
-
-    return [
-      {
-        page: 1,
-        text: result.value
-      }
-    ];
-  }
-
-  if (ext === 'pdf') {
-    const pdf = await pdfjs.getDocument({
-      data: await file.arrayBuffer()
-    }).promise;
-
-    const pages = [];
-
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const page = await pdf.getPage(i);
-      const content = await page.getTextContent();
-
-      pages.push({
-        page: i,
-        text: content.items.map(item => item.str).join(' ')
-      });
-    }
-
-    return pages;
-  }
-
-  throw new Error('Unsupported file format');
-}
 
 // API request helper
 async function call(endpoint, payload, token) {
@@ -104,7 +47,7 @@ function App() {
   // Phase 2.3: Document-specific retrieval
   const [selectedDocuments, setSelectedDocuments] = useState([]);
 
-  // Upload and index multiple documents
+  // Upload and index multiple documents with OCR support
   async function upload() {
     if (!files.length || busy) return;
 
@@ -117,20 +60,25 @@ function App() {
       const file = files[i];
 
       setStatus(
-        `Indexing ${i + 1}/${files.length}: ${file.name}`
+        `Processing ${i + 1}/${files.length}: ${file.name}`
       );
 
       try {
+        // Phase 2.4: Extract text and perform OCR when needed
         const pages = await extractDocument(
-            file,
-            message => setStatus(message)
-          );
+          file,
+          message => setStatus(
+            `${file.name}: ${message}`
+          )
+        );
 
         if (!pages.some(page => page.text.trim())) {
           throw new Error(
-            'No extractable text; scanned PDFs require OCR'
+            'No readable text could be extracted from this document.'
           );
         }
+
+        setStatus(`Indexing ${file.name}...`);
 
         const result = await call(
           'ingest',
@@ -253,8 +201,8 @@ function App() {
         <h1>📚 Company Knowledge AI</h1>
 
         <p>
-          Multi-document RAG assistant with contextual
-          follow-up questions and document-specific retrieval
+          Multi-document RAG assistant with OCR,
+          conversation memory, and document-specific retrieval
         </p>
       </header>
 
@@ -330,7 +278,7 @@ function App() {
           </button>
 
           {/* Upload Status */}
-          <p role="status">
+          <p role="status" aria-live="polite">
             {status}
           </p>
 
