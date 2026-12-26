@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import * as mammoth from 'mammoth';
+import { extractDocument } from './documentExtract.js';
 import * as pdfjs from 'pdfjs-dist';
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
 async function extract(file) {
@@ -17,7 +18,7 @@ export default function DocumentManager({ adminToken }) {
   }
   async function refresh(){setBusy(true);try{const r=await request({action:'list'});setDocuments(r.documents);setStatus(`${r.documents.length} documents found`)}catch(e){setStatus(e.message)}finally{setBusy(false)}}
   async function remove(name){if(!window.confirm(`Permanently remove all indexed chunks for ${name}?`))return;setBusy(true);try{const r=await request({action:'delete',name});setStatus(`Removed ${r.deleted} chunks from ${name}`);const x=await request({action:'list'});setDocuments(x.documents)}catch(e){setStatus(e.message)}finally{setBusy(false)}}
-  async function replace(name){const file=replacements[name];if(!file)return;setBusy(true);setStatus(`Replacing ${name}...`);try{const pages=await extract(file);const r=await request({action:'replace',name,pages});setStatus(`Replaced ${name} with ${r.chunks} chunks`);const x=await request({action:'list'});setDocuments(x.documents)}catch(e){setStatus(`Replacement failed: ${e.message}`)}finally{setBusy(false)}}
+  async function replace(name){const file=replacements[name];if(!file)return;setBusy(true);setStatus(`Replacing ${name}...`);try{const pages = await extractDocument(file,message => setStatus(message));const r=await request({action:'replace',name,pages});setStatus(`Replaced ${name} with ${r.chunks} chunks`);const x=await request({action:'list'});setDocuments(x.documents)}catch(e){setStatus(`Replacement failed: ${e.message}`)}finally{setBusy(false)}}
   return <div className="document-manager" style={{marginTop:22,borderTop:'1px solid #64748b',paddingTop:14}}>
     <h2>📁 Document Library</h2><p><small>Admin-only. Refresh after uploading new files.</small></p>
     <button type="button" disabled={!adminToken||busy} onClick={refresh}>Refresh document list</button>
