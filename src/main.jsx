@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import * as mammoth from 'mammoth';
 import * as pdfjs from 'pdfjs-dist';
 import './style.css';
+import DocumentManager from './DocumentManager.jsx';
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
 async function extract(file) {
   const ext = file.name.split('.').pop().toLowerCase();
@@ -44,7 +45,7 @@ function App() {
     {files.length > 0 && <ul>{files.map((f, i) => <li key={i}>{f.name}</li>)}</ul>}
     <button type="button" disabled={!files.length || !admin || busy} onClick={upload}>Index {files.length || ''} document{files.length === 1 ? '' : 's'}</button><p role="status">{status}</p>
     {results.length > 0 && <ul>{results.map((r, i) => <li key={i}>{r.ok ? '✅' : '❌'} {r.name}: {r.message}</li>)}</ul>}
-    <small>Documents are stored in a shared knowledge base. Do not upload confidential information.</small>
+    <small>Documents are stored in a shared knowledge base. Do not upload confidential information.</small><DocumentManager adminToken={admin} />
   </aside><section>
     <label>Chat access token<input type="password" value={token} onChange={e => setToken(e.target.value)} placeholder="Chat token" /></label>
     <div className="chat-toolbar"><strong>Conversation</strong><button type="button" onClick={() => setMessages([])} disabled={busy || !messages.length}>New Chat / Clear History</button></div>
