@@ -1,17 +1,49 @@
-# Phase 2.2 integration (keep Phase 2.1 chat memory)
+# Phase 2.4: OCR for scanned PDFs
 
-1. Add `netlify/functions/documents.mjs` and `src/DocumentManager.jsx` to the indicated paths.
-2. Open `src/main.jsx` and add `import DocumentManager from './DocumentManager.jsx';` near the other imports.
-3. In `App()` locate the existing sidebar (`<aside>`) and insert `<DocumentManager adminToken={admin} />` immediately before its closing `</aside>`.
-4. Commit the three changes and let Netlify rebuild. No new environment variables are needed.
-5. Enter the admin token, click **Refresh document list**, then test replacement and deletion with disposable sample files.
+## Install dependency
 
-## Behavior and cautions
+In your existing repository, run `npm install tesseract.js` and commit the updated `package.json` and `package-lock.json`. The OCR worker downloads language data at runtime; the browser needs network access for its first use.
 
-- The list groups vectors by exact `metadata.name`. Existing documents indexed by the earlier ingestion function already use this metadata.
-- **Replace** retains the original document name, but reads the selected replacement file's contents. The new chunks are indexed before old chunks are removed. It is not a fully atomic transaction; if deletion fails, both versions can temporarily coexist.
-- **Delete** permanently removes the selected document's chunks from the shared Upstash index. It cannot recover original files.
-- A document name is not a secure identity; this MVP treats identical filenames as one document. Use unique filenames.
-- Scanning is capped at 10,000 chunks. Large indexes require a proper metadata/catalog database and background jobs.
-- No per-user document permissions, tenant isolation, audit log, or production-grade authorization. Keep this admin-only and use non-confidential test documents.
-- The chat function remains unchanged and continues searching the shared index.
+## Add helper
+
+Add `src/documentExtract.js` from this ZIP.
+
+## Update `src/main.jsx`
+
+1. Add: `import { extractDocument } from './documentExtract.js';`
+2. Remove the old `extract(file)` function and its `mammoth`, `pdfjs-dist`, and PDF worker setup imports/assignment. Keep your React imports and all other components.
+3. In the existing `upload()` function replace:
+
+   `const pages = await extract(file);`
+
+   with:
+
+   `const pages = await extractDocument(file, message => setStatus(message));`
+
+## Update `src/DocumentManager.jsx`
+
+1. Add: `import { extractDocument } from './documentExtract.js';`
+2. Remove the old `extract(file)` function and its `mammoth`, `pdfjs-dist`, and PDF worker setup imports/assignment.
+3. In the existing `replace(name)` function replace:
+
+   `const pages = await extract(file);`
+
+   with:
+
+   `const pages = await extractDocument(file, message => setStatus(message));`
+
+## Deploy and test
+
+- Commit the new helper, two updated React files, and dependency files.
+- Test a normal text PDF (should use PDF.js text extraction).
+- Test a 1-3 page scanned English PDF (should show OCR progress).
+- Test replacement with a scanned PDF.
+- Verify the retrieved sources still report PDF page numbers.
+
+## Limitations
+
+- English OCR only. Other languages require configuring Tesseract language packs.
+- Maximum 15 OCR pages per PDF to control browser CPU/memory; backend still caps 100 pages, 120 chunks, and 100k characters.
+- OCR is client-side and may be slow on mobile or low-memory devices. First use downloads OCR runtime and language assets.
+- OCR quality depends on scan resolution, rotation, handwriting, and layout. Tables may be inaccurate.
+- This does not change authentication or document permissions. Use non-confidential sample files.
