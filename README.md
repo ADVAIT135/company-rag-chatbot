@@ -1,176 +1,194 @@
-# 📚 Company Knowledge AI | Multi-Document RAG Chatbot
+# Company Knowledge AI
 
-**Chat with multiple documents using semantic search and Google Gemini.**
+**A document-grounded AI assistant with multi-document retrieval, OCR, conversation memory, document management, and a RAG evaluation dashboard.**
 
-A serverless Retrieval-Augmented Generation (RAG) application that indexes PDF, DOCX, and TXT files into a shared knowledge base, retrieves relevant passages, and generates document-grounded answers with source references. The chatbot also handles common conversational messages such as greetings and thanks without unnecessarily searching documents.
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Netlify-00C7B7?logo=netlify&logoColor=white)](https://ragbasedchatbot.netlify.app/) [![React](https://img.shields.io/badge/Frontend-React-149ECA?logo=react&logoColor=white)](https://react.dev/) [![Vite](https://img.shields.io/badge/Build-Vite-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
 
-[🚀 Live Demo](https://ragbasedchatbot.netlify.app/) · [💻 GitHub Repository](https://github.com/ADVAIT135/company-rag-chatbot)
+**Live application:** https://ragbasedchatbot.netlify.app/  
+**Repository:** https://github.com/ADVAIT135/company-rag-chatbot
 
-> **Project status:** Working portfolio prototype. The live application requires access tokens; it is not an unrestricted public demo or a production-ready enterprise document system.
+## Overview
 
-## ✨ Features
+Company Knowledge AI is a retrieval-augmented generation (RAG) application designed to answer questions using uploaded documents rather than relying solely on a language model's general knowledge. It combines document ingestion, vector-based retrieval, Google Gemini answer generation, and source references in a browser-based interface.
 
-- **📁 Multi-document upload:** Select several PDF, DOCX, or TXT files together, including mixed formats.
-- **📊 Per-file indexing progress:** Files are processed sequentially, with individual success/failure results.
-- **🔎 Semantic search:** Upstash Vector searches relevant chunks across all indexed documents.
-- **🤖 Gemini-powered answers:** Generates responses using retrieved document passages.
-- **📌 Source references:** Displays retrieved filenames and PDF page numbers when available.
-- **💬 Natural conversation:** Responds to common greetings, thanks, and acknowledgments without a vector search or LLM call.
-- **☁️ Serverless architecture:** React frontend and Netlify Functions backend.
-- **🔐 Basic token protection:** Separate shared tokens for uploads and chat requests.
-- **📱 Responsive UI:** Works across desktop and mobile layouts.
+The project demonstrates a practical knowledge-assistant workflow for internal documentation, including banking operations and policy-style materials. **It is a portfolio prototype, not a production-approved system for confidential bank or customer data.**
 
-**Note:** Natural replies are rule-based for a defined set of short phrases. Full multi-turn conversation memory is not yet implemented.
+## Features
 
-## 🛠️ Tech Stack
+- **Multi-document ingestion:** Upload and index PDF, DOCX, and TXT files.
+- **Scanned-PDF OCR:** Extract selectable text with PDF.js and apply Tesseract.js OCR to pages with insufficient text.
+- **Document library:** List indexed documents and replace or delete their indexed chunks using an admin token.
+- **Document-specific retrieval:** Restrict questions to selected indexed documents, or search across the knowledge base.
+- **Conversational Q&A:** Ask follow-up questions with a limited recent-message history.
+- **Grounded answers:** Generate answers with Google Gemini using retrieved document context and display source filenames/page numbers.
+- **RAG evaluation dashboard:** Run test questions, check expected answer phrases and source filenames, and measure response latency.
+- **Serverless deployment:** React/Vite frontend with Netlify Functions and Upstash Vector.
 
-| Component | Technology |
-|---|---|
-| Frontend | React, Vite, CSS |
-| Hosting & API | Netlify, Netlify Functions |
-| Answer generation | Google Gemini API |
-| Embeddings & vector storage | Upstash Vector (built-in embedding model) |
-| PDF extraction | PDF.js |
-| DOCX extraction | Mammoth |
-| Language | JavaScript |
+## Technology Stack
 
-## 🧠 How It Works
+| Layer | Technology | Purpose |
+| --- | --- | --- |
+| Frontend | React, Vite, JavaScript | User interface and production build |
+| Hosting/API | Netlify, Netlify Functions | Static hosting and serverless endpoints |
+| Document parsing | PDF.js (`pdfjs-dist`), Mammoth | PDF and DOCX text extraction |
+| OCR | Tesseract.js | Text recognition for scanned PDF pages |
+| Vector search | Upstash Vector | Store and retrieve indexed document chunks |
+| Embeddings | Upstash Vector embedding configuration | Vectorize text for semantic retrieval |
+| Answer generation | Google Gemini | Produce document-grounded responses |
 
-### Document indexing
+## How It Works
 
-1. Select one or more documents in the browser.
-2. Extract text from each file using PDF.js, Mammoth, or native text reading.
-3. Send each document separately to the `ingest` Netlify Function.
-4. Validate and split extracted text into overlapping chunks.
-5. Store text chunks and source metadata in Upstash Vector, which generates embeddings.
-6. Display indexing results for each file.
+1. **Upload:** An admin selects one or more supported documents.
+2. **Extract:** The browser extracts text; PDF pages with too little selectable text are sent through OCR.
+3. **Index:** The backend splits extracted text into chunks and stores them in Upstash Vector with document metadata.
+4. **Retrieve:** A user asks a question, optionally limiting the search to selected documents.
+5. **Generate:** The backend retrieves relevant chunks and supplies them as context to Gemini.
+6. **Reference:** The UI displays the answer and returned source references.
+7. **Evaluate:** An admin runs labeled test questions to inspect answer-phrase matches, source matches, and latency.
 
-### Chat flow
-
-1. A user submits a message.
-2. For a recognized greeting or short acknowledgment, the backend returns a natural response immediately.
-3. Otherwise, the `chat` Function queries Upstash Vector for the five most relevant chunks across the shared index.
-4. It sends those excerpts and the question to Google Gemini.
-5. The UI displays the answer and retrieved source references.
-
-**Important:** The chatbot searches a shared knowledge base, not only the files selected in the current upload session. It may retrieve chunks from multiple documents, but it does not guarantee coverage of every document in a single answer.
-
-## 📂 Project Structure
+## Project Structure
 
 ```text
 company-rag-chatbot/
 ├── src/
-│   ├── main.jsx                 # React UI, multi-file upload, chat
-│   └── style.css                # Responsive styling
+│   ├── main.jsx
+│   ├── style.css
+│   ├── DocumentManager.jsx
+│   ├── DocumentSelector.jsx
+│   ├── documentExtract.js
+│   └── EvaluationDashboard.jsx
 ├── netlify/
 │   └── functions/
-│       ├── _shared.mjs          # Shared auth and Upstash helpers
-│       ├── ingest.mjs           # Document chunking and indexing
-│       └── chat.mjs             # Social replies, retrieval, Gemini
+│       ├── _shared.mjs
+│       ├── chat.mjs
+│       ├── ingest.mjs
+│       ├── documents.mjs
+│       ├── document-options.mjs
+│       └── evaluate.mjs
 ├── index.html
 ├── package.json
-└── netlify.toml
+├── netlify.toml
+└── README.md
 ```
 
-## 🚀 Getting Started
+## Local Setup
 
 ### Prerequisites
 
-- Node.js 20+
-- Netlify account
-- Upstash Vector index **with a built-in embedding model**
-- Google AI Studio API key and access to a supported Gemini model
+- Node.js and npm compatible with the versions specified by the project
+- A Google Gemini API key
+- An Upstash Vector index configured for the application's embedding and query workflow
+- Netlify environment configuration for the serverless functions
 
-### Local development
+### Install and build
 
-1. Clone the project and install dependencies:
+```bash
+ git clone https://github.com/ADVAIT135/company-rag-chatbot.git
+ cd company-rag-chatbot
+ npm install
+ npm run build
+```
 
-   ```bash
-   git clone https://github.com/ADVAIT135/company-rag-chatbot.git
-   cd company-rag-chatbot
-   npm install
-   ```
+To run the frontend during development:
 
-2. Create a local `.env` file (never commit it):
+```bash
+npm run dev
+```
 
-   ```dotenv
-   GEMINI_API_KEY=your_gemini_api_key
-   GEMINI_MODEL=your_supported_gemini_model
-   UPSTASH_VECTOR_REST_URL=your_upstash_vector_rest_url
-   UPSTASH_VECTOR_REST_TOKEN=your_upstash_vector_rest_token
-   ADMIN_UPLOAD_TOKEN=your_long_random_admin_token
-   CHAT_ACCESS_TOKEN=your_different_long_random_chat_token
-   ```
+For local testing that also invokes Netlify Functions, use the Netlify CLI with the required environment variables configured. Running Vite alone does not automatically provide the `/api/*` serverless endpoints.
 
-3. Run the app with Netlify's local function runtime:
+### Environment variables
 
-   ```bash
-   npx netlify dev
-   ```
+Configure these in your Netlify site's environment settings (and in a **gitignored** local environment file when developing locally):
 
-   `npm run dev` starts Vite alone and does not serve the Netlify Functions API routes.
+| Variable | Purpose |
+| --- | --- |
+| `GEMINI_API_KEY` | Gemini API credential |
+| `GEMINI_MODEL` | Gemini model selection |
+| `UPSTASH_VECTOR_REST_URL` | Upstash Vector endpoint |
+| `UPSTASH_VECTOR_REST_TOKEN` | Upstash Vector access token |
+| `ADMIN_UPLOAD_TOKEN` | Admin operations and evaluation access |
+| `CHAT_ACCESS_TOKEN` | Chat endpoint access |
 
-### Deploy to Netlify
+**Never commit real tokens or API keys to GitHub.**
 
-1. Import the GitHub repository into Netlify.
-2. Use build command `npm run build` and publish directory `dist`.
-3. Ensure the functions directory is `netlify/functions` (configured in `netlify.toml`).
-4. Configure all six environment variables above in Netlify, available to **Functions**.
-5. Deploy and test with non-confidential documents.
+### Netlify deployment
 
-Never expose API credentials in client-side `VITE_` variables or commit `.env` to GitHub.
+The project uses `npm run build` to generate the Vite production output in `dist`. Configure Netlify to publish `dist` and use `netlify/functions` for functions. The `/api/*` redirect should map requests to the matching Netlify Function. Deploy by committing changes to the connected repository.
 
-## 🧪 Try It
+## Using the Application
 
-1. Open the [live application](https://ragbasedchatbot.netlify.app/).
-2. Enter your admin upload token.
-3. Select multiple sample files, for example an employee handbook and a sample FAQ.
-4. Click **Index 2 documents** and review the per-file status.
-5. Enter your chat access token.
-6. Ask: **“What do these documents say about leave approvals?”**
-7. Expand **Retrieved sources** to inspect the filenames and page labels.
-8. Say **“That's nice”** or **“Thank you”** to test the conversational-response handling.
+1. Open the [live demo](https://ragbasedchatbot.netlify.app/).
+2. Enter the admin token to upload or manage documents.
+3. Upload PDF, DOCX, or TXT files and wait for indexing results.
+4. Enter the chat access token.
+5. Optionally choose specific documents to search.
+6. Ask a question, review the answer, and inspect the returned sources.
+7. Use the **RAG Evaluation Dashboard** to run test cases and review results.
 
-Use fictional or public test documents only. Actual answers depend on what is indexed.
+**Do not upload confidential business records, customer information, credentials, or regulated data to the public demo.**
 
-## 🔒 Security and Current Limitations
+## Development Milestones
 
-This is a **portfolio MVP**, not a secure multi-user enterprise system.
+| Phase | Capability | Status |
+| --- | --- | --- |
+| 1 | Core document-grounded RAG chatbot | Completed |
+| 2.1 | Recent conversation memory | Completed |
+| 2.2 | Document listing, replacement, deletion | Completed |
+| 2.3 | Document-specific retrieval | Completed |
+| 2.4 | OCR for scanned PDFs | Completed and manually tested |
+| 2.5 | Initial RAG evaluation dashboard | Implemented and manually tested |
+| 2.6 | Enhanced authentication and security | Planned |
 
-- The Upstash index is shared. Anyone with the chat token can query its contents.
-- Shared tokens are not user accounts, role-based access control, or document permissions.
-- Extracted chunks are stored in Upstash; retrieved context and questions are sent to Gemini.
-- No individual document deletion, per-user isolation, or comprehensive audit logging.
-- Scanned PDFs require OCR. DOCX page labels are approximate.
-- The existing ingestion backend limits each document to **100 pages, 120 chunks, and about 100,000 extracted characters**.
-- Source references show retrieved passages; citation accuracy is not independently verified.
-- Natural conversational replies recognize common phrases, not arbitrary dialogue.
-- Free-tier quotas, model availability, and costs can change.
+## Phase 2.5: Evaluation
 
-Before using sensitive company information, add SSO, permission-aware retrieval, rate limiting, secure document lifecycle management, and appropriate privacy controls.
+The evaluation dashboard currently supports:
 
-## 🛣️ Roadmap
+- HTTP response status and response time per question
+- Case-insensitive **exact phrase** matching against an expected answer phrase
+- Exact filename matching against returned sources
+- Optional document-scope restrictions
+- Display of answers and returned source references
 
-- [x] PDF, DOCX, TXT ingestion
-- [x] Multi-file selection and sequential indexing
-- [x] Semantic search across the shared knowledge base
-- [x] Gemini-generated document answers
-- [x] Retrieved source references
-- [x] Basic natural responses to greetings and acknowledgments
-- [ ] Multi-turn conversation memory and follow-up question rewriting
-- [ ] Document list, replacement, and deletion
-- [ ] Restrict retrieval to selected documents or users
-- [ ] OCR for scanned PDFs
-- [ ] Retrieval and citation evaluation
-- [ ] Authentication, authorization, audit logging, and rate limiting
+### Observed manual tests
 
-## 👨‍💻 Author
+The following results were observed in a small, fictional banking-policy test scenario. They are **individual test observations**, not benchmark guarantees.
+
+| Scenario | Observed result | Latency |
+| --- | --- | ---: |
+| Unregistered mobile number | Correctly identified additional identity verification; expected phrase and source matched | 1,486 ms |
+| Verification procedures | Answer identified bank-approved security procedures; expected source returned | 3,067 ms |
+| Unsupported transaction limit | Did not invent a maximum transaction limit; expected source returned | 3,901 ms |
+| Mobile-number update channel | Answer identified an approved banking channel; expected source returned | 1,264 ms |
+
+**Limitations:** The phrase check is not semantic accuracy, and a matching source filename does not prove that a specific cited passage supports every claim. Citation accuracy and factual faithfulness still require manual source inspection or additional automated evaluation. The small sample does not establish a general accuracy or latency service-level objective.
+
+## Current Constraints and Security Notes
+
+- Access currently relies on shared chat/admin bearer tokens, not individual user accounts or role-based access control.
+- Uploaded document chunks are held in a shared knowledge base; document selection is a retrieval filter, **not a per-user authorization boundary**.
+- OCR currently uses English recognition. The implementation limits PDFs to 100 pages and OCR processing to 15 pages per file.
+- OCR may introduce recognition errors, especially with low-quality scans.
+- Recent conversation context is maintained in browser state and resets when the page is refreshed or the chat is cleared.
+- The evaluation dashboard uses lightweight deterministic checks rather than a comprehensive RAG benchmark.
+- A production deployment would require stronger identity controls, tenant/document authorization, rate limits, audit logging, data retention controls, and security review.
+
+## Roadmap
+
+- [ ] Individual user authentication and role-based authorization
+- [ ] Document-level access controls and safer tenant isolation
+- [ ] API rate limiting and audit logging
+- [ ] Passage-level citation validation
+- [ ] Larger, versioned evaluation datasets and semantic/faithfulness metrics
+- [ ] Improved OCR quality checks and multilingual support
+- [ ] Operational monitoring and error reporting
+
+## Author
 
 **Advait Gurunath Chavan**  
-Exploring applied AI, RAG, machine learning, analytics, and practical cloud deployment.
-
-[GitHub](https://github.com/ADVAIT135) · [Project Source](https://github.com/ADVAIT135/company-rag-chatbot)
+Banking operations and applied AI project portfolio  
+[GitHub](https://github.com/ADVAIT135)
 
 ---
 
-⭐ If this project is useful, consider starring the repository. Feedback and suggestions are welcome!
+*Built as a hands-on RAG engineering project, connecting document workflows, retrieval, generative AI, and practical evaluation.*
