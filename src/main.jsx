@@ -4,6 +4,7 @@ import './style.css';
 import DocumentManager from './DocumentManager.jsx';
 import DocumentSelector from './DocumentSelector.jsx';
 import { extractDocument } from './documentExtract.js';
+import EvaluationDashboard from './EvaluationDashboard.jsx';
 
 async function call(endpoint, payload, token) {
   const response = await fetch('/api/' + endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(payload) });
@@ -71,7 +72,11 @@ function App() {
         <p role="status" aria-live="polite">{status}</p>
         {results.length > 0 && <ul>{results.map((r, i) => <li key={i}>{r.ok ? '✅' : '❌'} {r.name}: {r.message}</li>)}</ul>}
         <small>Documents are stored in a shared knowledge base. Do not upload confidential information.</small>
+        {/* Phase 2.2: Document Management */}
         <DocumentManager adminToken={admin} />
+
+        {/* Phase 2.5: RAG Evaluation Dashboard */}
+        <EvaluationDashboard adminToken={admin} />
       </aside>
       <section>
         <label>Chat access token<input type="password" value={token} onChange={e => setToken(e.target.value)} placeholder="Chat token" /></label>
